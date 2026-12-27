@@ -1,21 +1,20 @@
 import os
 import json
-import random
 import requests
 from datetime import datetime, timezone, timedelta
 
-# ===== 修改成你的城市 =====
-CITY = "北京"
-LAT = 39.9042
-LON = 116.4074
+# ===== 城市配置：沈阳 =====
+CITY = "沈阳"
+LAT = 41.8057
+LON = 123.4315
 
 # ===== 从 GitHub Secrets 读取 =====
 APPID = os.environ["WX_APPID"]
 APPSECRET = os.environ["WX_APPSECRET"]
-OPENID = os.environ["WX_OPENID"]
+OPENID_STR = os.environ["WX_OPENID"]
 TEMPLATE_ID = os.environ["WX_TEMPLATE_ID"]
 
-# ===== 本地情话库（可自行增删，建议每句不超过 20~25 字）=====
+# ===== 本地情话库 =====
 LOVE_WORDS = [
     "今天也是想你的一天",
     "风很温柔，你也是",
@@ -28,6 +27,12 @@ LOVE_WORDS = [
     "今天的你，一定也很可爱",
     "慢慢来，我一直在",
 ]
+
+
+def get_openids():
+    raw = OPENID_STR.replace("，", ",")
+    ids = [x.strip() for x in raw.split(",") if x.strip()]
+    return list(dict.fromkeys(ids))
 
 
 def get_access_token():
@@ -73,28 +78,24 @@ def get_weather():
 
 
 def get_love_word():
-    """
-    优先尝试免费情话 API，失败则按当天日期从本地情话库轮换。
-    如果想 100% 稳定，也可以直接只用本地轮换。
-    """
     try:
         resp = requests.get("https://api.vvhan.com/api/text/love", timeout=10).json()
-        text = resp.get("data", {}).get("text")
+        text = resp.get("data", {}).get("text", "")
+        text = text.strip().replace("\n", " ")
         if text:
-            return text
+            return text[:25]
     except Exception:
         pass
 
-    # 按北京时间日期固定轮换，保证同一天内容一致
     bj_now = datetime.now(timezone.utc) + timedelta(hours=8)
     index = (bj_now.year * 372 + bj_now.month * 31 + bj_now.day) % len(LOVE_WORDS)
     return LOVE_WORDS[index]
 
 
-def send_template_message(access_token, data):
+def send_template_message(access_token, openid, data):
     url = "https://api.weixin.qq.com/cgi-bin/message/template/send"
     payload = {
-        "touser": OPENID,
+        "touser": openid,
         "template_id": TEMPLATE_ID,
         "data": data,
     }
@@ -104,16 +105,14 @@ def send_template_message(access_token, data):
         json=payload,
         timeout=30,
     ).json()
-    print("发送结果：", json.dumps(resp, ensure_ascii=False))
-    if resp.get("errcode") != 0:
-        raise SystemExit(1)
+    print(f"发送给 {openid[:8]}... 结果：", json.dumps(resp, ensure_ascii=False))
+    return resp.get("errcode") == 0
 
 
 def main():
     access_token = get_access_token()
     tmin, tmax, condition, wind = get_weather()
     love = get_love_word()
-
     today = (datetime.now(timezone.utc) + timedelta(hours=8)).strftime("%Y-%m-%d")
 
     data = {
@@ -123,11 +122,24 @@ def main():
         "weather": {"value": condition, "color": "#173177"},
         "temperature": {"value": f"{tmin}°C ~ {tmax}°C", "color": "#173177"},
         "wind": {"value": f"{wind} km/h", "color": "#173177"},
-        "love": {"value": love, "color": "#ff69b4"},
-        "remark": {"value": "祝你有美好的一天", "color": "#173177"},
+        "remark": {"value": love, "color": "#ff69b4"},
     }
 
-    send_template_message(access_token, data)
+    openids = get_openids()
+    print(f"共发现 {len(openids)} 个接收用户")
+
+    success_count = 0
+    for openid in openids:
+        try:
+            if send_template_message(access_token, openid, data):
+                success_count += 1
+        except Exception as e:
+            print(f"发送给 {openid[:8]}... 异常：{e}")
+
+    print(f"发送完成：成功 {success_count} / {len(openids)}")
+
+    if success_count == 0:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
