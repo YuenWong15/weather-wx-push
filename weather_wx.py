@@ -116,15 +116,15 @@ def main():
 
     today = (datetime.now(timezone.utc) + timedelta(hours=8)).strftime("%Y-%m-%d")
 
-    data = {
+        data = {
         "first": {"value": "今日天气提醒", "color": "#173177"},
         "date": {"value": today, "color": "#173177"},
         "city": {"value": CITY, "color": "#173177"},
         "weather": {"value": condition, "color": "#173177"},
         "temperature": {"value": f"{tmin}°C ~ {tmax}°C", "color": "#173177"},
         "wind": {"value": f"{wind} km/h", "color": "#173177"},
-        # 用 remark 显示每日情话
-        "remark": {"value": love, "color": "#ff69b4"},
+        "love": {"value": love, "color": "#ff69b4"},
+        "remark": {"value": "祝你有美好的一天", "color": "#173177"},
     }
 
     send_template_message(access_token, data)
