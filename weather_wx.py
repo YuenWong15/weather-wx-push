@@ -1,5 +1,6 @@
 import os
 import json
+import random
 import requests
 from datetime import datetime, timezone, timedelta
 
@@ -13,6 +14,20 @@ APPID = os.environ["WX_APPID"]
 APPSECRET = os.environ["WX_APPSECRET"]
 OPENID = os.environ["WX_OPENID"]
 TEMPLATE_ID = os.environ["WX_TEMPLATE_ID"]
+
+# ===== 本地情话库（可自行增删，建议每句不超过 20~25 字）=====
+LOVE_WORDS = [
+    "今天也是想你的一天",
+    "风很温柔，你也是",
+    "愿你今天开心，像我想你一样",
+    "三餐四季，都想和你一起",
+    "天气在变，喜欢你的心不变",
+    "记得多喝水，也记得想我",
+    "你是我每天醒来第一件想的事",
+    "不管晴雨，你都是我的好天气",
+    "今天的你，一定也很可爱",
+    "慢慢来，我一直在",
+]
 
 
 def get_access_token():
@@ -57,6 +72,25 @@ def get_weather():
     return tmin, tmax, condition, wind
 
 
+def get_love_word():
+    """
+    优先尝试免费情话 API，失败则按当天日期从本地情话库轮换。
+    如果想 100% 稳定，也可以直接只用本地轮换。
+    """
+    try:
+        resp = requests.get("https://api.vvhan.com/api/text/love", timeout=10).json()
+        text = resp.get("data", {}).get("text")
+        if text:
+            return text
+    except Exception:
+        pass
+
+    # 按北京时间日期固定轮换，保证同一天内容一致
+    bj_now = datetime.now(timezone.utc) + timedelta(hours=8)
+    index = (bj_now.year * 372 + bj_now.month * 31 + bj_now.day) % len(LOVE_WORDS)
+    return LOVE_WORDS[index]
+
+
 def send_template_message(access_token, data):
     url = "https://api.weixin.qq.com/cgi-bin/message/template/send"
     payload = {
@@ -78,6 +112,8 @@ def send_template_message(access_token, data):
 def main():
     access_token = get_access_token()
     tmin, tmax, condition, wind = get_weather()
+    love = get_love_word()
+
     today = (datetime.now(timezone.utc) + timedelta(hours=8)).strftime("%Y-%m-%d")
 
     data = {
@@ -87,8 +123,10 @@ def main():
         "weather": {"value": condition, "color": "#173177"},
         "temperature": {"value": f"{tmin}°C ~ {tmax}°C", "color": "#173177"},
         "wind": {"value": f"{wind} km/h", "color": "#173177"},
-        "remark": {"value": "祝你有美好的一天", "color": "#173177"},
+        # 用 remark 显示每日情话
+        "remark": {"value": love, "color": "#ff69b4"},
     }
+
     send_template_message(access_token, data)
 
 
