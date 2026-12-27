@@ -69,21 +69,21 @@ def get_love_word():
 # 删掉原来的 LOVE_WORDS 列表和 get_love_word 函数，替换为：
 
 def get_love_word():
-    """从一言 API 获取一条随机情话（爱情/情感分类）"""
-    url = "https://v1.hitokoto.cn/"
-    params = {
-        "c": ["aiqing", "emo"],  # 爱情文案 + 情感文案
-    }
+    url = "https://uapis.cn/api/v1/saying"
     try:
-        resp = requests.get(url, params=params, timeout=10).json()
-        # 一言 API 返回的句子在 "hitokoto" 字段里
-        text = resp.get("hitokoto", "").strip()
+        resp = requests.get(
+            url,
+            headers={"User-Agent": "Mozilla/5.0"},
+            timeout=15,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        text = str(data.get("text", "")).strip()
         if text:
-            return text[:30]  # 稍微截断，避免模板消息字段过长
+            return text[:50]
     except Exception as e:
         print(f"获取一言失败：{e}")
 
-    # 如果 API 请求失败，兜底使用一句默认情话
     return "今天也是想你的一天"
 
 def send_template_message(access_token, openid, data):
