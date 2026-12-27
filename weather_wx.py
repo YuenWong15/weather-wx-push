@@ -15,6 +15,7 @@ OPENID_STR = os.environ["WX_OPENID"]
 TEMPLATE_ID = os.environ["WX_TEMPLATE_ID"]
 
 # ===== 本地情话库（可自由增删）=====
+'''
 LOVE_WORDS = [
     "今天也是想你的一天",
     "风很温柔，你也是",
@@ -27,6 +28,7 @@ LOVE_WORDS = [
     "今天的你，一定也很可爱",
     "慢慢来，我一直在",
 ]
+'''
 
 def get_openids():
     raw = OPENID_STR.replace("，", ",")
@@ -56,12 +58,33 @@ def get_weather():
     code_map = {0: "晴", 1: "大致晴朗", 2: "局部多云", 3: "阴", 45: "雾", 48: "雾凇", 51: "小毛毛雨", 53: "毛毛雨", 55: "大毛毛雨", 61: "小雨", 63: "中雨", 65: "大雨", 71: "小雪", 73: "中雪", 75: "大雪", 80: "阵雨", 81: "中阵雨", 82: "强阵雨", 95: "雷暴"}
     condition = code_map.get(code, f"天气码 {code}")
     return tmin, tmax, condition, wind
-
+    
+'''
 def get_love_word():
     # 直接使用本地情话库，按日期轮换，稳定可靠
     bj_now = datetime.now(timezone.utc) + timedelta(hours=8)
     index = (bj_now.year * 372 + bj_now.month * 31 + bj_now.day) % len(LOVE_WORDS)
     return LOVE_WORDS[index]
+'''
+# 删掉原来的 LOVE_WORDS 列表和 get_love_word 函数，替换为：
+
+def get_love_word():
+    """从一言 API 获取一条随机情话（爱情/情感分类）"""
+    url = "https://v1.hitokoto.cn/"
+    params = {
+        "c": ["aiqing", "emo"],  # 爱情文案 + 情感文案
+    }
+    try:
+        resp = requests.get(url, params=params, timeout=10).json()
+        # 一言 API 返回的句子在 "hitokoto" 字段里
+        text = resp.get("hitokoto", "").strip()
+        if text:
+            return text[:30]  # 稍微截断，避免模板消息字段过长
+    except Exception as e:
+        print(f"获取一言失败：{e}")
+
+    # 如果 API 请求失败，兜底使用一句默认情话
+    return "今天也是想你的一天"
 
 def send_template_message(access_token, openid, data):
     url = "https://api.weixin.qq.com/cgi-bin/message/template/send"
